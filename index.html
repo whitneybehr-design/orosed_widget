@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orogen and sediment feedbacks</title>
+<meta name="claude:search" content="Interactive explorer of a force-balance model of feedbacks between mountain building and sediment lubrication of a subduction megathrust. Pick a scenario (incoming sediment, climate, share of eroded rock reaching the trench, plate age, erodibility, roughness), then play or scrub through 120 million years. Four map views of a north-south orogen with cross-sections beneath and curves of plate speed and megathrust shear stress, drawn on a white canvas.">
+<style>
+:root{ /* layout: one white working surface; controls above, one large canvas, key and notes below */
+  --ink:#1c1f24; --muted:#5b6470; --line:#d9dde3; --paper:#ffffff; --accent:#23467f; --chip:#f1f3f6;
+  --strong:#7b4a1e; --weak:#d19a4a; --off:#737373; --on:#23467f;
+  --font:Optima,Candara,"Segoe UI","Helvetica Neue",Arial,sans-serif; color-scheme:light}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.4}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button,select,input{font-family:inherit;font-size:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{max-width:1500px;margin:0 auto;padding:18px 20px 40px}
+</style>
+</head>
+<body>
+<main>
+<style>
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;margin-bottom:12px}
+header h1{font-size:26px;font-weight:500;margin:0;letter-spacing:.01em}
+header p{margin:0;color:var(--muted);flex:1 1 520px;max-width:120ch;font-size:14.5px}
+</style>
+<header>
+<h1>Orogen and sediment feedbacks</h1>
+<p>A north–south orogen above a subduction zone through 120 million years, with four versions of the megathrust side by side. The reference is the simplest case. Change one thing and watch what it does.</p>
+</header>
+
+<style>
+#panel{border:1px solid var(--line);border-radius:10px;padding:12px 14px 10px;background:#fafbfc}
+#scen{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:10px 14px}
+#scen label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--muted);letter-spacing:.02em}
+#scen select{appearance:none;-webkit-appearance:none;width:100%;padding:7px 30px 7px 10px;border:1px solid #c5cbd3;border-radius:7px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%235b6470' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center;font-size:14.5px;color:var(--ink);cursor:pointer;text-overflow:ellipsis}
+#scen select:hover{border-color:var(--accent)}
+#scen select.changed{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background-color:#eef3fb;font-weight:600}
+#noteRow{display:flex;gap:12px;align-items:flex-start;margin-top:10px}
+#note{margin:0;font-size:14.5px;flex:1;min-height:2.8em;max-width:150ch}
+#note b{font-weight:600}
+#reset{background:#fff;border:1px solid #c5cbd3;border-radius:7px;padding:6px 12px;cursor:pointer;white-space:nowrap;font-size:13.5px}
+#reset:hover{border-color:var(--accent)}
+</style>
+<section id="panel" aria-label="Scenario">
+<div id="scen"></div>
+<div id="noteRow"><p id="note">Loading the model runs…</p><button id="reset" type="button">Back to the reference</button></div>
+</section>
+
+<style>
+#bar{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;margin:14px 0 6px}
+#bar label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+#play{background:var(--accent);color:#fff;border:0;border-radius:7px;padding:8px 20px;cursor:pointer;min-width:92px;font-size:15px}
+#full{background:#fff;border:1px solid #c5cbd3;border-radius:7px;padding:6px 12px;cursor:pointer;margin-left:auto}
+#time{flex:1;min-width:220px;accent-color:var(--accent)} #lat{width:150px;accent-color:var(--accent)}
+#bar .grow{flex:1 1 380px}
+#tval{color:var(--ink);font-variant-numeric:tabular-nums;min-width:4.6em;font-size:19px}
+#lval{color:var(--ink);font-variant-numeric:tabular-nums;min-width:3em}
+#speed{padding:5px 8px;border:1px solid #c5cbd3;border-radius:7px;background:#fff}
+</style>
+<div id="bar">
+<button id="play" type="button">Play</button>
+<label class="grow">Time <input id="time" type="range" min="0" max="120" step="0.25" value="60"><span id="tval">60 Myr</span></label>
+<label>Speed <select id="speed"><option value="6">slow</option><option value="12" selected>normal</option><option value="30">fast</option></select></label>
+<label>Section at <input id="lat" type="range" min="0" max="55" step="1" value="20"><span id="lval">20°S</span></label>
+<button id="full" type="button">Full screen</button>
+</div>
+
+<style>
+#stage{background:#fff;overflow-x:auto}
+#cv{display:block;width:100%;max-width:calc((100vh - 16px)*1.975);min-width:900px;height:auto;margin:0 auto;cursor:crosshair}
+#stage:fullscreen{display:flex;align-items:center;justify-content:center}
+</style>
+<div id="stage"><canvas id="cv" width="1280" height="648" aria-label="Maps, cross-sections and time curves of the four cases"></canvas></div>
+
+<style>
+#key{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:12px 0 0;font-size:13.5px;align-items:center}
+#key b{font-weight:600;color:var(--muted);font-size:12.5px;letter-spacing:.02em}
+#key div{display:flex;flex-wrap:wrap;gap:5px 20px}
+#key span{display:inline-flex;align-items:center;gap:7px}
+.sw{display:inline-block;width:22px;height:11px;border-radius:2px}
+.ln{display:inline-block;width:24px;height:0;border-top:3px solid}
+.bar{display:inline-block;width:110px;height:10px;border:1px solid #9aa2ad}
+#explain{margin-top:16px;color:var(--muted);font-size:13.5px;max-width:150ch;border-top:1px solid var(--line);padding-top:12px}
+#explain p{margin:0 0 6px}
+</style>
+<div id="key">
+<b>Maps</b><div>
+<span><i class="bar" style="background:linear-gradient(90deg,#fff,#dfe9c9 12%,#efe2ae 34%,#cf9f5e 62%,#8f5a2c 86%,#5a3418)"></i>Elevation, 0 to 3.5 km</span>
+<span><i class="bar" style="background:linear-gradient(90deg,#fff,#c9d8ec 11%,#6f93c4 44%,#23467f)"></i>Sediment on the plate and at the trench, 0 to 2 km</span>
+<span><i class="sw" style="background:#5f9a94"></i>Accretionary wedge</span>
+<span><i class="sw" style="background:#eaf2f9;border:1px solid #8fbbdd"></i>Glaciers</span>
+<span><i class="ln" style="border-color:#e58a12"></i>Rock carried out by rivers</span>
+<span><i class="ln" style="border-color:#4aa8e8"></i>by glaciers</span>
+<span><i class="ln" style="border-color:#f2b705"></i>kept in closed basins (arrow length: 100 km = 83 km²/Myr)</span>
+</div>
+<b>Sections</b><div>
+<span><i class="sw" style="background:#8d99a8"></i>Subducting plate</span>
+<span><i class="sw" style="background:#3d7cc9"></i>Sediment</span>
+<span><i class="sw" style="background:#eadfc6;border:1px solid #a8997a"></i>Crust</span>
+<span><i class="sw" style="background:#a57848"></i>Orogen (thickened crust)</span>
+<span><i class="sw" style="background:#cdd5c0;border:1px solid #93a083"></i>Mantle lithosphere</span>
+<span><i class="ln" style="border-color:#1f1f1f"></i>Megathrust, bare share</span>
+<span><i class="ln" style="border-color:#3d7cc9"></i>sediment-covered share</span>
+<span><i class="ln" style="border-color:#7b4a1e"></i><i class="ln" style="border-color:#d19a4a;margin-left:-5px"></i>fixed strength</span>
+</div>
+</div>
+<div id="explain">
+<p>Maps: distance from the trench against latitude. The model gives one width and one mean height of the orogen at each latitude; the drawn range starts 190 km from the trench (a drawing choice). Click a map to move the cross-section to that latitude.</p>
+<p>Sections: on the distance axis of the maps, vertical exaggeration 1.5, to 300 km depth. Numbers are the megathrust shear stress at that latitude and the share of the megathrust covered by sediment. The shape of the slab and the position of the orogen are drawing choices; plate thickness, sediment, wedge width, orogen width, height and root, and the depth of the megathrust base come from the model.</p>
+<p>Every choice is a run of the full model computed beforehand, with one thing changed from the reference, so choosing in one list returns the others to the reference. Changes in time are steps at 50 Myr; fans grow and shrink over 5 Myr.</p>
+</div>
+</main>
+
+<script>
+"use strict";
+// ---------- constants shared with the figure script fig_feedback_mapview_event_anim.py
+const X0 = 190, FLANK = 60, RIM = 150, XMIN = -430, XMAX = 1200, KM_PER_Q = 1.2, L_CAP = 280, Q_MIN = 3.6, T_ARROWS = 3;
+const CASE_COL = {strong:'#7b4a1e', weak:'#d19a4a', off:'#737373', on:'#23467f'};
+const C = {river:'#e58a12', glacial:'#4aa8e8', closed:'#f2b705', wedge:'#5f9a94', wedgeEdge:'#2f5f5a', slab:'#8d99a8', slabEdge:'#5f6b7a', sed:'#3d7cc9', water:'#e6f0f8',
+  crust:'#eadfc6', crustEdge:'#a8997a', lith:'#cdd5c0', lithEdge:'#93a083', orogen:[143,90,44], bare:'#1f1f1f', age:'#7a4a8c', sedin:'#b03a2e', rough:'#5f7a1f', precip:'#2f6f9f'};
+const TOPO = [[0,255,255,255],[0.12,223,233,201],[0.34,239,226,174],[0.62,207,159,94],[0.86,143,90,44],[1,90,52,24]];
+const SEDC = [[0,255,255,255],[1/3,201,216,236],[2/3,111,147,196],[1,35,70,127]];
+const XS = {ve:1.5, zt:-12, zb:300, dtr:7, t0:0.105, ld:25, xe0:240, tm:1.5, hc:40, zb0:80};
+const FONT = 'Optima, Candara, "Segoe UI", "Helvetica Neue", Arial, sans-serif';
+let META = null, SCEN = [], cur = null, state = {key:'ref', t:60, lat:20, playing:false};
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), $ = id => document.getElementById(id);
+
+// ---------- data: each scenario is zlib-compressed uint16, differenced along time
+async function decode(s) {
+  if (s.dec) return s.dec;
+  const bin = Uint8Array.from(atob(s.data), c => c.charCodeAt(0));
+  const buf = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
+  const u = new Uint16Array(buf), nt = META.nt, nl = META.nl, n = nt*nl, sc = META.scale; let p = 0;
+  const grid = name => { const a = new Float32Array(n), q = new Uint16Array(n);
+    for (let i = 0; i < n; i++) { q[i] = i < nl ? u[p + i] : (q[i - nl] + u[p + i]) & 65535; a[i] = q[i] === 65535 ? NaN : q[i]*sc[name]; } p += n; return a; };
+  const line = (name, m) => { const a = new Float32Array(m); for (let i = 0; i < m; i++) a[i] = u[p + i]*sc[name]; p += m; return a; };
+  const d = {cases:{}};
+  for (const c of META.cases) { const o = {}; for (const f of META.fields) o[f] = grid(f); o.v = line('v', nt); o.taum = line('taum', nt); d.cases[c] = o; }
+  d.P = grid('P'); d.snow = grid('snow'); d.hin = grid('hin'); d.rough = line('rough', nl);
+  d.vmax = Math.max(...META.cases.map(c => Math.max(...d.cases[c].v))); d.hinmax = Math.max(...d.hin);
+  d.fanT = new Float32Array(nt); for (let i = 0; i < nt; i++) { let m = 0; for (let j = 0; j < nl; j++) m = Math.max(m, d.hin[i*nl + j]); d.fanT[i] = m; }
+  d.varies = name => { const a = d[name]; for (let j = 0; j < nl; j++) { const x = a[j], y = a[(nt - 1)*nl + j]; if (x !== y && !(isNaN(x) && isNaN(y))) return true; } return false; };
+  d.fanVaries = Math.max(...d.fanT) - Math.min(...d.fanT) > 1e-3;
+  d.ageDiffers = META.cases.some(c => d.cases[c].age.some((v, i) => Math.abs(v - d.cases.strong.age[i]) > 0.05));
+  return (s.dec = d);
+}
+// value of a field at fractional time t (Myr) for every latitude
+function row(a, t) { const nl = META.nl, x = Math.min(Math.max(t/META.dt, 0), META.nt - 1), i = Math.min(Math.floor(x), META.nt - 2), f = x - i, out = new Float32Array(nl);
+  for (let j = 0; j < nl; j++) { const p = a[i*nl + j], q = a[(i + 1)*nl + j]; out[j] = isNaN(p) || isNaN(q) ? (f < 0.5 ? p : q) : p + (q - p)*f; } return out; }
+function lin(a, t) { const x = Math.min(Math.max(t/META.dt, 0), a.length - 1), i = Math.min(Math.floor(x), a.length - 2), f = x - i; return a[i] + (a[i + 1] - a[i])*f; }
+const atLat = (r, l) => { const i = Math.min(Math.floor(l), r.length - 2), f = l - i; return r[i] + (r[i + 1] - r[i])*f; };
+const smooth3 = r => r.map((v, i) => 0.25*r[Math.max(i - 1, 0)] + 0.5*v + 0.25*r[Math.min(i + 1, r.length - 1)]);
+const ss = q => q*q*(3 - 2*q), clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+function ramp(stops, f) { f = clamp(f, 0, 1); for (let i = 1; i < stops.length; i++) if (f <= stops[i][0]) { const a = stops[i - 1], b = stops[i], g = (f - a[0])/(b[0] - a[0]);
+  return [a[1] + (b[1] - a[1])*g, a[2] + (b[2] - a[2])*g, a[3] + (b[3] - a[3])*g]; } return stops[stops.length - 1].slice(1); }
+const rgb = c => `rgb(${c[0]|0},${c[1]|0},${c[2]|0})`;
+
+// ---------- drawing helpers (logical pixels; the canvas is scaled for the screen's pixel density)
+function text(s, x, y, o = {}) { ctx.font = `${o.w || 400} ${o.size || 12}px ${FONT}`; ctx.fillStyle = o.color || '#1c1f24'; ctx.textAlign = o.align || 'left'; ctx.textBaseline = o.base || 'alphabetic';
+  if (o.rot) { ctx.save(); ctx.translate(x, y); ctx.rotate(o.rot); ctx.fillText(s, 0, 0); ctx.restore(); } else ctx.fillText(s, x, y); }
+function path(pts, o = {}) { ctx.beginPath(); let pen = false; for (const [x, y] of pts) { if (isNaN(x) || isNaN(y)) { pen = false; continue; } pen ? ctx.lineTo(x, y) : ctx.moveTo(x, y); pen = true; }
+  if (o.close) ctx.closePath(); if (o.fill) { ctx.fillStyle = o.fill; ctx.fill(); }
+  if (o.stroke) { ctx.strokeStyle = o.stroke; ctx.lineWidth = o.lw || 1; ctx.lineCap = o.cap || 'round'; ctx.lineJoin = 'round'; ctx.setLineDash(o.dash || []); ctx.stroke(); ctx.setLineDash([]); } }
+function arrow(x1, y1, x2, y2, col, lw = 1.3, head = 4.5) { const d = Math.hypot(x2 - x1, y2 - y1); if (d < 0.5) return; const ux = (x2 - x1)/d, uy = (y2 - y1)/d, h = Math.min(head, d);
+  path([[x1, y1], [x2 - ux*h*0.6, y2 - uy*h*0.6]], {stroke:col, lw, cap:'butt'});
+  path([[x2, y2], [x2 - ux*h - uy*h*0.45, y2 - uy*h + ux*h*0.45], [x2 - ux*h + uy*h*0.45, y2 - uy*h - ux*h*0.45]], {fill:col, close:true}); }
+function axes(b, o = {}) { path([[b.x, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]], {stroke:'#30343a', lw:0.8, cap:'butt'});
+  for (const [v, lab] of (o.xt || [])) { const px = b.x + (v - b.x0)/(b.x1 - b.x0)*b.w; path([[px, b.y + b.h], [px, b.y + b.h + 3.5]], {stroke:'#30343a', lw:0.8}); if (lab !== '') text(lab, px, b.y + b.h + 15, {align:'center', size:o.ts || 11}); }
+  for (const [v, lab] of (o.yt || [])) { const py = b.y + (v - b.y0)/(b.y1 - b.y0)*b.h; path([[b.x - 3.5, py], [b.x, py]], {stroke:'#30343a', lw:0.8}); if (lab !== '') text(lab, b.x - 6, py, {align:'right', base:'middle', size:o.ts || 11}); } }
+const sx = (b, v) => b.x + (v - b.x0)/(b.x1 - b.x0)*b.w, sy = (b, v) => b.y + (v - b.y0)/(b.y1 - b.y0)*b.h;
+
+// ---------- one map
+const GX = 150, GY = 222, off = document.createElement('canvas'); off.width = GX; off.height = GY; const octx = off.getContext('2d');
+function drawMap(b, c, d, t, K0) {
+  const o = d.cases[c], H = smooth3(row(o.H, t)), W = smooth3(row(o.W, t)), gl = smooth3(row(o.gl, t)), tr = row(o.tr, t), cw = row(o.cw, t), hs = row(o.hs, t), Lw = row(o.Lw, t), P = row(d.P, t), hin = row(d.hin, t);
+  // shaded relief on a coarse grid, drawn smoothed
+  const xa = X0 - 20, img = octx.createImageData(GX, GY), z = new Float32Array(GX*GY), ice = new Float32Array(GX*GY);
+  for (let j = 0; j < GY; j++) { const l = j/(GY - 1)*55, h = atLat(H, l), w = atLat(W, l), g = atLat(gl, l), fl = Math.min(FLANK, 0.5*w), hw = 0.5*g*w;
+    for (let i = 0; i < GX; i++) { const x = xa + (XMAX - xa)*i/(GX - 1), dd = Math.min(x - X0, X0 + w - x); z[j*GX + i] = dd <= 0 ? 0 : h*(dd >= fl ? 1 : 0.5 - 0.5*Math.cos(Math.PI*dd/fl));
+      const di = hw - Math.abs(x - (X0 + 0.5*w)); ice[j*GX + i] = g > 0.02 ? ss(clamp(di/14 + 0.5, 0, 1)*clamp((hw - 1.5)/3, 0, 1)) : 0; } }
+  for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) { const k = j*GX + i, zz = z[k], gx = z[j*GX + Math.min(i + 1, GX - 1)] - z[j*GX + Math.max(i - 1, 0)], gy = z[Math.min(j + 1, GY - 1)*GX + i] - z[Math.max(j - 1, 0)*GX + i];
+    let col = zz < 0.03 ? [255, 255, 255] : ramp(TOPO, 0.84*zz/3.5); const sh = clamp(1 - 0.28*gx - 0.22*gy, 0.8, 1.12); if (zz >= 0.03) col = col.map(v => clamp(v*sh, 0, 255));
+    const a = ice[k]; if (a > 0) { const ic = [226 + 22*clamp(sh - 0.6, 0, 1), 236 + 14*clamp(sh - 0.6, 0, 1), 247]; col = col.map((v, q) => v*(1 - a) + ic[q]*a); }
+    img.data[4*k] = col[0]; img.data[4*k + 1] = col[1]; img.data[4*k + 2] = col[2]; img.data[4*k + 3] = 255; }
+  octx.putImageData(img, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.save(); ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip();
+  ctx.drawImage(off, sx(b, xa), sy(b, 0), sx(b, XMAX) - sx(b, xa), sy(b, 55) - sy(b, 0));
+  // sediment on the incoming plate and at the trench, by thickness
+  for (let j = 0; j < 110; j++) { const l = j/109*55, y = sy(b, l) - 0.5*b.h/109, hh = b.h/109 + 0.6;
+    ctx.fillStyle = rgb(ramp(SEDC, Math.sqrt(atLat(hin, l)/2))); ctx.fillRect(sx(b, XMIN), y, sx(b, -75) - sx(b, XMIN), hh);
+    ctx.fillStyle = rgb(ramp(SEDC, Math.sqrt(atLat(hs, l)/2))); ctx.fillRect(sx(b, -75), y, sx(b, 0) - sx(b, -75), hh); }
+  // accretionary wedge, landward of the trench
+  if (Math.max(...Lw) > 1) { const pts = [[sx(b, 0), sy(b, 0)]]; for (let j = 0; j <= 110; j++) { const l = j/110*55; pts.push([sx(b, Math.max(atLat(Lw, l), 0)), sy(b, l)]); } pts.push([sx(b, 0), sy(b, 55)]); path(pts, {fill:C.wedge, stroke:C.wedgeEdge, lw:0.6, close:true}); }
+  // transport: closed basins (inward), rivers and glaciers (outward); arrow length = rock carried
+  if (t >= T_ARROWS) {
+    for (let ya = 1; ya < 55; ya += 2) { const h = atLat(H, ya), w = atLat(W, ya), g = atLat(gl, ya), trv = atLat(tr, ya), c_ = atLat(cw, ya); if (trv <= 0.03 || c_ < 30) continue;
+      const qt = K0*Math.pow(Math.max(atLat(P, ya), 1e-6)/2, 0.31)*h*w*(1 + 9*g)*trv, La = Math.min(KM_PER_Q*qt, L_CAP, 0.5*c_ - 0.5*g*w - 6), x1 = X0 + 0.5*RIM, x2 = x1 + c_; if (qt < Q_MIN || La < 3) continue;
+      arrow(sx(b, x1 + 6), sy(b, ya), sx(b, x1 + 6 + La), sy(b, ya), C.closed, 1.2, 4); arrow(sx(b, x2 - 6), sy(b, ya), sx(b, x2 - 6 - La), sy(b, ya), C.closed, 1.2, 4); }
+    for (let yr = 2; yr < 55; yr += 2) { const h = atLat(H, yr), w = atLat(W, yr), qf = K0*Math.pow(Math.max(atLat(P, yr), 1e-6)/2, 0.31)*h*w*(1 - atLat(tr, yr)), qg = 9*atLat(gl, yr)*qf;
+      for (const [q, col, dy] of [[qf, C.river, -0.42], [qg, C.glacial, 0.42]]) { if (q < Q_MIN) continue; const L = Math.min(KM_PER_Q*q, L_CAP), y = sy(b, yr + dy);
+        arrow(sx(b, X0 + w), y, sx(b, X0 + w + L), y, col, 1.25, 4); arrow(sx(b, X0), y, sx(b, X0 - L), y, col, 1.25, 4); } } }
+  path([[sx(b, -75), b.y], [sx(b, -75), b.y + b.h]], {stroke:'#9aa0a8', lw:0.6}); path([[sx(b, 0), b.y], [sx(b, 0), b.y + b.h]], {stroke:'#30343a', lw:1.4});
+  path([[b.x, sy(b, state.lat)], [b.x + b.w, sy(b, state.lat)]], {stroke:'#4a4f57', lw:0.8, dash:[2, 3], cap:'butt'});
+  ctx.restore();
+  const v = lin(o.v, t); arrow(sx(b, -385), sy(b, 42), sx(b, -130), sy(b, 42), '#30343a', 1.5, 6); text(v.toFixed(1), sx(b, -258), sy(b, 42) - 6, {align:'center', size:13});
+  text('cm/yr', sx(b, -258), sy(b, 42) + 15, {align:'center', size:10.5, color:'#30343a'}); text('trench', sx(b, -200), sy(b, 2), {size:10.5, color:'#30343a', rot:Math.PI/2});
+  axes(b, {xt:[[0, ''], [400, ''], [800, '']], yt:[0, 10, 20, 30, 40, 50].map(v => [v, ''])});
+}
+
+// ---------- one cross-section at the chosen latitude, on the map's distance axis
+function slabTop(x, Lw) { const A = (XS.zb0 - XS.dtr - XS.t0*XS.xe0)/(XS.xe0*XS.xe0), u = Math.max(x - 0.8*Lw, 0), uc = (XS.tm - XS.t0)/(2*A);
+  return x < 0 ? XS.dtr + XS.t0*XS.ld*(Math.exp(x/XS.ld) - 1) : XS.dtr + XS.t0*x + (u <= uc ? A*u*u : A*uc*uc + (XS.tm - XS.t0)*(u - uc)); }
+function drawSection(b, c, d, t) {
+  const o = d.cases[c], l = state.lat, g = n => atLat(row(o[n], t), l), H = g('H'), W = g('W'), hs = g('hs'), Lw = Math.max(g('Lw'), 0), cov = g('cov'), tau = g('tau'), age = g('age'), hin = atLat(row(d.hin, t), l);
+  const fixed = c === 'strong' || c === 'weak', R = H*2800/500, TPL = 2.32*Math.sqrt(1e-6*Math.pow(Math.pow(age, -4) + Math.pow(80, -4), -0.25)*3.15576e13)/1e3;
+  const flank = x => { const fl = Math.min(FLANK, 0.5*W), dd = Math.min(x - X0, X0 + W - x); return dd <= 0 ? 0 : dd >= fl ? 1 : 0.5 - 0.5*Math.cos(Math.PI*dd/fl); };
+  const XF = Math.min(Math.max(130, Lw), X0 - 5), surf = x => XS.dtr*(1 - ss(clamp(x/XF, 0, 1))) - H*flank(x), moho = x => XS.hc + R*flank(x), base = x => XS.zb0 + R*flank(x), top = x => slabTop(x, Lw);
+  const X = (x, zz) => [sx(b, x), sy(b, zz)], xs = []; for (let x = 0; x <= XMAX; x += 2) xs.push(x);
+  ctx.save(); ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip();
+  const sea = []; for (let x = XMIN; x < 0; x += 4) sea.push(X(x, top(x))); for (const x of xs) if (surf(x) > 0) sea.push(X(x, surf(x))); const last = sea[sea.length - 1];
+  path([...sea, [last[0], sy(b, 0)], [sx(b, XMIN), sy(b, 0)]], {fill:C.water, close:true});
+  path([...xs.map(x => X(x, Math.min(moho(x), top(x)))), ...xs.slice().reverse().map(x => X(x, Math.min(base(x), top(x))))], {fill:C.lith, close:true});
+  path(xs.map(x => base(x) < top(x) ? X(x, base(x)) : [NaN, NaN]), {stroke:C.lithEdge, lw:0.7});
+  path([...xs.map(x => X(x, surf(x))), ...xs.slice().reverse().map(x => X(x, Math.min(moho(x), top(x))))], {fill:C.crust, close:true});
+  if (H > 0.02) for (const x of xs) { const a = 0.8*Math.pow(flank(x), 0.7)*Math.min(H, 1); if (a <= 0.01) continue; ctx.fillStyle = `rgba(${C.orogen},${a})`; const y1 = sy(b, surf(x)), y2 = sy(b, Math.min(moho(x), top(x))); ctx.fillRect(sx(b, x) - 0.2, y1, b.w*2/(XMAX - XMIN) + 0.5, y2 - y1); }
+  path(xs.map(x => moho(x) < top(x) ? X(x, moho(x)) : [NaN, NaN]), {stroke:C.crustEdge, lw:0.7}); path(xs.map(x => X(x, surf(x))), {stroke:'#6b5a3c', lw:0.8});
+  // slab: top curve and a base offset by the plate thickness along the smoothed normal
+  const sxs = [], tz = []; for (let x = -1300; x <= 900; x += 4) { sxs.push(x); tz.push(top(x)); }
+  const n = sxs.length, dz = tz.map((v, i) => (tz[Math.min(i + 1, n - 1)] - tz[Math.max(i - 1, 0)])/((Math.min(i + 1, n - 1) - Math.max(i - 1, 0))*4)), ds = dz.map((v, i) => { let s = 0, w = 0; for (let k = -24; k <= 24; k++) { const q = clamp(i + k, 0, n - 1), g_ = Math.exp(-0.5*(k/9)*(k/9)); s += dz[q]*g_; w += g_; } return s/w; });
+  const bot = sxs.map((x, i) => { const m = Math.hypot(1, ds[i]); return X(x - TPL*ds[i]/m, tz[i] + TPL/m); });
+  path([...sxs.map((x, i) => X(x, tz[i])), ...bot.reverse()], {fill:C.slab, stroke:C.slabEdge, lw:0.7, close:true});
+  // sediment on the incoming plate, thickening into the trench fill (line weight in three steps: true thickness is a hairline)
+  for (const [h0, lw] of [[0.02, 1.1], [0.6, 2.1], [1.4, 3.2]]) path(Array.from({length:108}, (_, i) => { const x = XMIN + i*4, h = hin + (hs - hin)*Math.exp(x/30); return h > h0 ? X(x, top(x) - 0.5*h) : [NaN, NaN]; }), {stroke:C.sed, lw});
+  if (Lw > 2) { const pts = []; for (let x = 0; x <= 0.8*Lw; x += 2) pts.push(X(x, surf(x))); const s8 = surf(0.8*Lw); for (let s = 0; s <= 1.001; s += 0.05) pts.push(X(Lw*(0.8 + 0.2*Math.pow(s, 0.6)), s8 + (top(Lw) - s8)*s));
+    for (let x = Lw; x >= 0; x -= 2) pts.push(X(x, top(x))); path(pts, {fill:C.wedge, stroke:C.wedgeEdge, lw:0.7, close:true}); }
+  // megathrust: from the trench to where the slab top meets the base of the upper plate
+  let xe = XMAX; for (const x of xs) if (top(x) >= base(x)) { xe = x; break; }
+  const mg = []; for (let x = 0; x <= xe; x += 1) mg.push([x, top(x)]); const px = mg.map(([x, zz]) => X(x, zz));
+  if (fixed) path(px, {stroke:CASE_COL[c], lw:2.8});
+  else { path(px, {stroke:C.bare, lw:1.6, cap:'butt'}); if (Lw > 2) path(px.filter((_, i) => mg[i][0] <= Lw), {stroke:C.sed, lw:3.2, cap:'butt'});
+    const up = mg.filter(p => p[0] > Lw), sl = [0]; for (let i = 1; i < up.length; i++) sl.push(sl[i - 1] + Math.hypot(up[i][0] - up[i - 1][0], up[i][1] - up[i - 1][1]));
+    if (cov > 0.02 && up.length > 2) { const cell = sl[sl.length - 1]/5; for (let k = 0; k < 5; k++) path(up.filter((_, i) => sl[i] >= k*cell && sl[i] <= (k + cov)*cell).map(([x, zz]) => X(x, zz)), {stroke:C.sed, lw:3.2, cap:'butt'}); } }
+  ctx.restore();
+  text(`${tau.toFixed(0)} MPa`, b.x + b.w - 4, sy(b, 150), {align:'right', size:10.5, color:'#3a3f46'});
+  if (!fixed) text(`${(100*cov).toFixed(0)}% covered`, b.x + b.w - 4, sy(b, 215), {align:'right', size:10.5, color:C.sed});
+  axes(b, {xt:[[0, '0'], [400, '400'], [800, '800']], yt:[[0, ''], [100, ''], [200, '']], ts:10.5});
+}
+
+// ---------- the whole frame
+function draw() {
+  if (!cur) return; const d = cur.dec, t = state.t, K0 = cur.K0 || 0.06, LW = 1280, LH = 648;
+  ctx.setTransform(cv.width/LW, 0, 0, cv.height/LH, 0, 0); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, LW, LH);
+  const Y = 30, HH = 296, lat = (x, w, x0, x1) => ({x, y:Y, w, h:HH, x0, x1, y0:-0.5, y1:55.5}), latPts = (bx, r) => Array.from(r, (v, j) => [sx(bx, v), sy(bx, j)]);
+  // left columns: plate age, incoming sediment, roughness, climate
+  const ageMax = 130, bA = lat(46, 42, 0, ageMax), bS = lat(106, 36, -0.15, Math.max(2.4, 1.15*d.hinmax)), bR = lat(160, 38, 0, 700), bC = lat(216, 54, 0, 6);
+  for (const c of (d.ageDiffers ? META.cases : ['on'])) path(latPts(bA, row(d.cases[c].age, t)), {stroke:d.ageDiffers ? CASE_COL[c] : C.age, lw:1.8});
+  path(latPts(bS, row(d.hin, t)), {stroke:C.sedin, lw:1.8}); path(latPts(bR, d.rough), {stroke:C.rough, lw:1.8});
+  const P = row(d.P, t), sn = row(d.snow, t); path(latPts(bC, P), {stroke:C.precip, lw:1.8}); if (!isNaN(sn[0])) path(latPts(bC, sn), {stroke:'#30343a', lw:1.8});
+  axes(bA, {xt:[[0, '0'], [100, '100']], yt:[0, 10, 20, 30, 40, 50].map(v => [v, String(v)]), ts:10.5}); axes(bS, {xt:[[0, '0'], [2, '2']], yt:[0, 10, 20, 30, 40, 50].map(v => [v, '']), ts:10.5});
+  axes(bR, {xt:[[0, '0'], [600, '600']], yt:[0, 10, 20, 30, 40, 50].map(v => [v, '']), ts:10.5}); axes(bC, {xt:[[0, '0'], [2, '2'], [4, '4'], [6, '6']], yt:[0, 10, 20, 30, 40, 50].map(v => [v, '']), ts:10.5});
+  for (const [bx, ttl, unit] of [[bA, 'Age', 'Myr'], [bS, 'Sed. in', 'km'], [bR, 'Rough.', 'm'], [bC, 'Climate', 'm/yr; km']]) { text(ttl, bx.x - 2, Y - 10, {size:11.5}); text(unit, bx.x + bx.w/2, Y + HH + 30, {align:'center', size:11}); }
+  text('Latitude (°S)', 13, Y + HH/2, {rot:-Math.PI/2, align:'center', size:12}); text('precipitation', bC.x + 3, Y + HH + 44, {size:9.5, color:C.precip}); if (!isNaN(sn[0])) text('snowline', bC.x + 3, Y + HH + 56, {size:9.5, color:'#30343a'});
+  // four maps with their sections
+  const names = {strong:'No sediment effect: strong', weak:'No sediment effect: weak', off:'Sediment loop off', on:`Loop on (${cur.f_late != null ? Math.round(100*cur.f) + '%, then ' + Math.round(100*cur.f_late) + '%' : Math.round(100*cur.f) + '% to trench'})`};
+  const hS = (XS.zb - XS.zt)*XS.ve/(XMAX - XMIN)*236;
+  META.cases.forEach((c, i) => { const b = {x:292 + i*246, y:Y, w:236, h:HH, x0:XMIN, x1:XMAX, y0:-0.5, y1:55.5}; drawMap(b, c, d, t, K0); text(names[c], b.x, Y - 10, {size:13.5, w:600, color:CASE_COL[c]});
+    drawSection({x:b.x, y:Y + HH + 8, w:b.w, h:hS, x0:XMIN, x1:XMAX, y0:XS.zt, y1:XS.zb}, c, d, t); });
+  text('200', 286, Y + HH + 8 + (200 - XS.zt)/(XS.zb - XS.zt)*hS, {align:'right', base:'middle', size:10}); text('depth (km)', 286, Y + HH + 8 + (290 - XS.zt)/(XS.zb - XS.zt)*hS, {align:'right', base:'middle', size:9.5, color:'#5b6470'});
+  text('Distance from the trench (km)', 292 + 2*246 - 5, Y + HH + 8 + hS + 30, {align:'center', size:11, color:'#5b6470'});
+  // time curves
+  const yT = Y + HH + hS + 78, hT = LH - yT - 34, tb = (x, y0, y1) => ({x, y:yT, w:500, h:hT, x0:0, x1:META.t_end, y0:y1, y1:y0});
+  for (const [bx, key, ttl, yt] of [[tb(90, 3.5, d.vmax + 0.6), 'v', 'Plate speed (cm/yr)', [5, 10, 15]], [tb(700, 0, 75), 'taum', 'Mean megathrust shear stress (MPa)', [0, 25, 50, 75]]]) {
+    if (d.fanVaries) { const m = Math.max(...d.fanT); path([[bx.x, bx.y + bx.h], ...Array.from(d.fanT, (v, i) => [sx(bx, i*META.dt), bx.y + bx.h - bx.h*v/m]), [bx.x + bx.w, bx.y + bx.h]], {fill:'#dfe7f3', close:true}); }
+    if (cur.stepAt) path([[sx(bx, cur.stepAt), bx.y], [sx(bx, cur.stepAt), bx.y + bx.h]], {stroke:'#8b929c', lw:0.9, dash:[4, 3], cap:'butt'});
+    ctx.save(); ctx.beginPath(); ctx.rect(bx.x, bx.y - 2, bx.w + 6, bx.h + 2); ctx.clip();
+    for (const c of META.cases) { const a = d.cases[c][key], pts = Array.from(a, (v, i) => [sx(bx, i*META.dt), sy(bx, v)]); ctx.globalAlpha = 0.3; path(pts, {stroke:CASE_COL[c], lw:1}); ctx.globalAlpha = 1;
+      path([...pts.filter((_, i) => i*META.dt <= t), [sx(bx, t), sy(bx, lin(a, t))]], {stroke:CASE_COL[c], lw:2.2}); ctx.beginPath(); ctx.arc(sx(bx, t), sy(bx, lin(a, t)), 3.6, 0, 7); ctx.fillStyle = CASE_COL[c]; ctx.fill(); }
+    ctx.restore();
+    axes(bx, {xt:[0, 20, 40, 60, 80, 100, 120].map(v => [v, String(v)]), yt:yt.filter(v => v <= bx.y0).map(v => [v, String(v)])}); text(ttl, bx.x, bx.y - 9, {size:12.5}); text('Time (Myr)', bx.x + bx.w/2, bx.y + bx.h + 30, {align:'center', size:11.5});
+    if (d.fanVaries) text('shaded: sediment on the incoming plate', bx.x + bx.w, bx.y - 9, {size:10.5, color:'#6f86ad', align:'right'}); }
+  
+}
+
+// ---------- controls
+function resize() { const r = Math.min(window.devicePixelRatio || 1, 3), w = Math.max(cv.clientWidth, 900); cv.width = Math.round(w*r); cv.height = Math.round(w*r*648/1280); draw(); }
+async function pick(key) { const s = SCEN.find(x => x.key === key) || SCEN[0]; state.key = s.key; await decode(s); cur = s;
+  document.querySelectorAll('#scen select').forEach(el => { el.value = el.dataset.group === s.group ? s.key : 'ref'; el.classList.toggle('changed', el.value !== 'ref'); });
+  $('note').innerHTML = `<b>${s.group === 'Reference' ? 'Reference' : s.group + ': ' + s.label}.</b> ${s.note}`; $('reset').disabled = s.key === 'ref'; draw(); }
+function setT(t) { state.t = clamp(t, 0, META.t_end); $('time').value = state.t; $('tval').textContent = `${state.t.toFixed(0)} Myr`; draw(); }
+let lastTick = 0;
+function tick(now) { if (!state.playing) return; const dt = Math.min((now - lastTick)/1000, 0.1); lastTick = now; let t = state.t + dt*Number($('speed').value);
+  if (t >= META.t_end) { t = META.t_end; state.playing = false; $('play').textContent = 'Replay'; } setT(t); if (state.playing) requestAnimationFrame(tick); }
+$('play').addEventListener('click', () => { state.playing = !state.playing; if (state.playing) { if (state.t >= META.t_end - 0.01) setT(0); lastTick = performance.now(); requestAnimationFrame(tick); } $('play').textContent = state.playing ? 'Pause' : 'Play'; });
+$('time').addEventListener('input', e => setT(Number(e.target.value)));
+$('lat').addEventListener('input', e => { state.lat = Number(e.target.value); $('lval').textContent = `${state.lat}°S`; draw(); });
+$('full').addEventListener('click', () => { const el = $('stage'); try { document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen().catch(() => {}); } catch (e) {} });
+cv.addEventListener('click', e => { const r = cv.getBoundingClientRect(), y = (e.clientY - r.top)/r.height*648, x = (e.clientX - r.left)/r.width*1280; if (x < 292 || y < 30 || y > 326) return;
+  state.lat = clamp(Math.round(-0.5 + (y - 30)/296*56), 0, 55); $('lat').value = state.lat; $('lval').textContent = `${state.lat}°S`; draw(); });
+window.addEventListener('keydown', e => { if (e.code === 'Space' && !/SELECT|INPUT|BUTTON/.test(e.target.tagName)) { e.preventDefault(); $('play').click(); } });
+window.addEventListener('resize', resize); document.addEventListener('fullscreenchange', resize);
+window.claude?.hot?.snapshot?.(() => ({key:state.key, t:state.t, lat:state.lat}));
+
+async function start(saved) {
+  Object.assign(state, saved || {}, {playing:false});
+  let D; try { D = await (await fetch('orosed_widget_data.json')).json(); } catch (e) { $('note').textContent = 'The model runs could not be loaded. Reload the page to try again.'; return; }
+  META = D.meta; SCEN = D.scenarios;
+  for (const s of SCEN) { s.K0 = s.K0 || 0.06; s.stepAt = s.step ? META.t_event : 0; }
+  const groups = [...new Set(SCEN.map(s => s.group))].filter(g => g !== 'Reference'), box = $('scen');
+  for (const g of groups) { const lab = document.createElement('label'), sel = document.createElement('select'); lab.textContent = g; sel.id = 'sel-' + g.toLowerCase().replace(/[^a-z]+/g, '-'); sel.dataset.group = g;
+    sel.add(new Option(`${(META.ref_label || {})[g] || 'Reference'} (reference)`, 'ref')); for (const s of SCEN.filter(x => x.group === g)) sel.add(new Option(s.label, s.key));
+    sel.addEventListener('change', () => pick(sel.value)); lab.appendChild(sel); box.appendChild(lab); }
+  $('reset').addEventListener('click', () => pick('ref'));
+  $('time').max = META.t_end; $('lat').value = state.lat; $('lval').textContent = `${state.lat}°S`;
+  await pick(state.key); setT(state.t); resize();
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
